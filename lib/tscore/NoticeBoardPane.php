@@ -81,8 +81,11 @@ class NoticeBoardPane extends AbstractPane {
     $this->PAGE->addContent(new XP(array(),
                    array("Items posted here will be published under the \"Notice Board\" link for this regatta. This is an appropriate place to post Sailing Instructions (SI), notices of race, and protest notices. This is ", new XStrong("not"), " the place to post daily summaries.")));
     $size_limit = DB::g(STN::NOTICE_BOARD_SIZE);
+    $size_label = $size_limit % 1048576 == 0
+      ? sprintf("%0.1fMB", $size_limit / 1048576)
+      : number_format($size_limit) . " bytes";
     $this->PAGE->addContent(new XP(array(),
-                                   array("Only ", new XStrong("PDF"), ", ", new XStrong("JPG"), ", ", new XStrong("GIF"), ", and ", new XStrong("PNG"), " files are allowed. The maximum file size is ", new XStrong(sprintf("%0.1fMB", $size_limit / 1048576)), " for each file.")));
+                                   array("Only ", new XStrong("PDF"), ", ", new XStrong("JPG"), ", ", new XStrong("GIF"), ", and ", new XStrong("PNG"), " files are allowed. The maximum file size is ", new XStrong($size_label), " for each file.")));
     $this->PAGE->addContent(new XP(array(),
                    array("Please provide meaningful (unique) names to all the documents, and attach a description whenever possible. Also, order them appropriately. ",
                          new XStrong("Make sure to specify the correct notice category!"))));
@@ -118,6 +121,7 @@ class NoticeBoardPane extends AbstractPane {
       $f->add(new XSubmitP('reorder', "Order/Delete"));
     }
 
+    $this->PAGE->head->add(new XScript('text/javascript', '/inc/js/notice-upload.js', null, array('defer'=>'defer')));
     $this->PAGE->addContent($p = new XPort("New notice"));
     $p->add($f = $this->createFileForm());
     $f->add(new XHiddenInput('MAX_FILE_SIZE', $size_limit));
@@ -128,7 +132,12 @@ class NoticeBoardPane extends AbstractPane {
     // Races?
     $f->add($this->createRaceFitem());
 
-    $f->add(new FReqItem("Document:", new XFileInput('file')));
+    $label = new XLabel('notice-file', "Document:", array('class'=>'form_h', 'style'=>'padding-inline:0'));
+    $f->add(new FReqItem($label, $group = new FormGroup()));
+    $group->add(new XFileInput('file', array('id'=>'notice-file', 'required'=>'required')));
+    $group->add(new XP(array('id'=>'notice-size-warning', 'role'=>'alert', 'hidden'=>'hidden',
+                             'style'=>'margin:0.5em 0 0;color:brown;font-size:90%'),
+                       array(new XStrong("File too large."), " Choose a file of ", new XStrong($size_label), " or less.")));
     $f->add(new XSubmitP('upload', "Add document"));
   }
 
@@ -146,7 +155,8 @@ class NoticeBoardPane extends AbstractPane {
           throw new SoterException("Invalid document to edit specified.");
       }
       else {
-        $file = DB::$V->reqFile($args, 'file', 1, DB::g(STN::NOTICE_BOARD_SIZE), "No document provided, or document too large.");
+        // reqFile's upper bound is exclusive, but MAX_FILE_SIZE is inclusive.
+        $file = DB::$V->reqFile($args, 'file', 1, DB::g(STN::NOTICE_BOARD_SIZE) + 1, "No document provided, or document too large.");
         $info = new FInfo(FILEINFO_MIME_TYPE);
 
         $doc = new Document();
