@@ -453,9 +453,9 @@ class DB {
    *
    * @param Account $to the e-mail address to send to
    * @param String $subject the subject
-   * @param String $body the body of the message, will be wrapped to
-   * 72 characters
-   * @param boolean $wrap whether to wrap message (default = true)
+   * @param String $body the body of the message
+   * @param boolean $wrap whether to wrap the plain text version of the
+   * message to 72 characters (default = true)
    * @param Array $extra_headers optional map of extra headers to send
    * @param Array $attachments list of Attachment objects or file paths
    * @param String $read_token a token to embed in the HTML version of message
@@ -480,18 +480,16 @@ class DB {
    *
    * @param String $to the e-mail address to send to
    * @param String $subject the subject
-   * @param String $body the body of the message, will be wrapped to
-   * 72 characters
-   * @param boolean $wrap whether to wrap message (default = true)
+   * @param String $body the body of the message
+   * @param boolean $wrap whether to wrap the plain text version of the
+   * message to 72 characters (default = true)
    * @param Array $extra_headers optional map of extra headers to send
    * @param Array $attachments list of Attachment objects or file paths
    * @param String $read_token a token to embed in the HTML version of message
    * @return boolean the result, as returned by mail
+   * @see wrapMailBody
    */
   public static function mail($to, $subject, $body, $wrap = true, Array $extra_headers = array(), Array $attachments = array(), $read_token = null) {
-    if ($wrap)
-      $body = wordwrap($body, 72);
-
     require_once('xml5/TEmailMessage.php');
     $page = new TEmailMessage($subject, $read_token);
 
@@ -500,12 +498,34 @@ class DB {
     foreach ($parser->parse($body) as $elem)
       $page->append($elem);
 
+    // Wrap only after parsing, as new lines are significant to TSEditor
     $parts = array(
-      'text/plain; charset=utf8' => $body,
+      'text/plain; charset=utf8' => ($wrap) ? self::wrapMailBody($body) : $body,
       'text/html; charset=utf8' => $page->toXML(),
     );
 
     return self::multipartMail($to, $subject, $parts, $extra_headers, $attachments);
+  }
+
+  /**
+   * Wraps plain text message to 72 characters, keeping quotes intact.
+   *
+   * Lines that start with one or more '> ' are continued using that same
+   * prefix, so that the quoted block is not broken up.
+   *
+   * @param String $body the plain text to wrap
+   * @return String the wrapped text
+   */
+  private static function wrapMailBody($body) {
+    $lines = explode("\n", $body);
+    foreach ($lines as $i => $line) {
+      $prefix = '';
+      while (substr($line, strlen($prefix), 2) == '> ')
+        $prefix .= '> ';
+      $text = substr($line, strlen($prefix));
+      $lines[$i] = $prefix . wordwrap($text, 72 - strlen($prefix), "\n" . $prefix);
+    }
+    return implode("\n", $lines);
   }
 
   /**
