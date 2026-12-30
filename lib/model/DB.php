@@ -508,23 +508,22 @@ class DB {
   }
 
   /**
-   * Wraps plain text message, keeping quoted lines quoted.
+   * Wraps plain text message to 72 characters, keeping quotes intact.
    *
-   * Lines that start with one or more '>' are continued using that same
+   * Lines that start with one or more '> ' are continued using that same
    * prefix, so that the quoted block is not broken up.
    *
    * @param String $body the plain text to wrap
-   * @param int $width the maximum length of each line (default = 72)
    * @return String the wrapped text
    */
-  public static function wrapMailBody($body, $width = 72) {
+  private static function wrapMailBody($body) {
     $lines = explode("\n", $body);
     foreach ($lines as $i => $line) {
-      $matches = array();
-      preg_match('/^(> ?)*/', $line, $matches);
-      $prefix = $matches[0];
+      $prefix = '';
+      while (substr($line, strlen($prefix), 2) == '> ')
+        $prefix .= '> ';
       $text = substr($line, strlen($prefix));
-      $lines[$i] = $prefix . wordwrap($text, $width - strlen($prefix), "\n" . $prefix);
+      $lines[$i] = $prefix . wordwrap($text, 72 - strlen($prefix), "\n" . $prefix);
     }
     return implode("\n", $lines);
   }

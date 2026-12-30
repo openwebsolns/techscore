@@ -18,23 +18,22 @@ class DBMailTest extends AbstractUnitTester {
     TSMailer::setEmailSender($this->mailSender);
   }
 
-  public function testWrapMailBody() {
+  public function testMailWrapsPlainText() {
+    // 11 words are 65 characters long, and 12 words are 71
     $expectations = array(
       // no quotes: same as wordwrap
-      "one two three" => "one two\nthree",
-      "one\n\ntwo three four" => "one\n\ntwo three\nfour",
+      $this->words(20) => $this->words(12) . "\n" . $this->words(8),
       // short quotes are left alone
       "> one\n> two" => "> one\n> two",
       // long quotes are continued with the same prefix
-      "> one two three" => "> one two\n> three",
-      ">one two three" => ">one two\n>three",
-      "> > one two" => "> > one\n> > two",
-      "> one\n>\n> two three four" => "> one\n>\n> two\n> three\n> four",
+      "> " . $this->words(20) => "> " . $this->words(11) . "\n> " . $this->words(9),
+      "> > " . $this->words(20) => "> > " . $this->words(11) . "\n> > " . $this->words(9),
       // only leading markers count
-      "one > two three" => "one > two\nthree",
+      "one > " . $this->words(20) => "one > " . $this->words(11) . "\n" . $this->words(9),
     );
-    foreach ($expectations as $input => $expected) {
-      $this->assertEquals($expected, DB::wrapMailBody($input, 9));
+    foreach ($expectations as $body => $expected) {
+      $parts = $this->mailParts($body);
+      $this->assertEquals($expected, $parts['text/plain; charset=utf8']);
     }
   }
 
@@ -43,15 +42,7 @@ class DBMailTest extends AbstractUnitTester {
       . "> the positive impact of Techscore on my community.";
     $body = "Hello,\n\n" . $quote . "\n\nThanks!";
 
-    $this->assertTrue(DB::mail('test@example.com', 'Test', $body));
-
-    $inbox = $this->mailSender->getInbox();
-    $this->assertEquals(1, count($inbox));
-
-    $parts = array();
-    foreach ($inbox[0]->getAlternatives() as $alternative) {
-      $parts[$alternative->getMimeType()] = $alternative->getContent();
-    }
+    $parts = $this->mailParts($body);
 
     // Plain text: every line of the quote is still quoted, and wrapped
     $expected = "Hello,\n\n"
@@ -70,5 +61,34 @@ class DBMailTest extends AbstractUnitTester {
       . "the positive impact of Techscore on my community.",
       trim(strip_tags($matches[1][0]))
     );
+  }
+
+  /**
+   * Sends message via DB::mail, and returns its parts.
+   *
+   * @param String $body the body of the message to send
+   * @return Array map of MIME type to content
+   */
+  private function mailParts($body) {
+    $this->assertTrue(DB::mail('test@example.com', 'Test', $body));
+
+    $inbox = $this->mailSender->getInbox();
+    $email = array_pop($inbox);
+
+    $parts = array();
+    foreach ($email->getAlternatives() as $alternative) {
+      $parts[$alternative->getMimeType()] = $alternative->getContent();
+    }
+    return $parts;
+  }
+
+  /**
+   * Creates text with given number of five-letter words.
+   *
+   * @param int $count how many words
+   * @return String the words, separated by one space
+   */
+  private function words($count) {
+    return implode(' ', array_fill(0, $count, 'words'));
   }
 }
