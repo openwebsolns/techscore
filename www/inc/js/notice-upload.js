@@ -5,10 +5,16 @@
         return;
     }
 
-    function checkSize(file) {
+    function checkSize(files) {
         const limit = input.form.elements.MAX_FILE_SIZE;
         const maxSize = limit && Number(limit.value);
-        const tooLarge = file && maxSize > 0 && file.size > maxSize;
+        let tooLarge = false;
+        for (let i = 0; i < files.length; i++) {
+            if (maxSize > 0 && files[i].size > maxSize) {
+                tooLarge = true;
+                break;
+            }
+        }
         warning.hidden = !tooLarge;
         if (tooLarge) {
             input.setAttribute('aria-invalid', 'true');
@@ -22,14 +28,16 @@
     }
 
     input.addEventListener('change', function() {
-        checkSize(input.files[0]);
+        checkSize(input.files);
     });
     input.form.addEventListener('reset', function() {
-        checkSize(null);
+        checkSize([]);
     });
     input.form.addEventListener('submit', function(e) {
-        if (!checkSize(input.files[0])) {
+        if (!checkSize(input.files)) {
             e.preventDefault();
+            // The session check can otherwise resubmit the form directly.
+            e.stopImmediatePropagation();
             input.focus();
         }
     });

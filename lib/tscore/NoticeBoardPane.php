@@ -81,11 +81,8 @@ class NoticeBoardPane extends AbstractPane {
     $this->PAGE->addContent(new XP(array(),
                    array("Items posted here will be published under the \"Notice Board\" link for this regatta. This is an appropriate place to post Sailing Instructions (SI), notices of race, and protest notices. This is ", new XStrong("not"), " the place to post daily summaries.")));
     $size_limit = DB::g(STN::NOTICE_BOARD_SIZE);
-    $size_label = $size_limit % 1048576 == 0
-      ? sprintf("%0.1fMB", $size_limit / 1048576)
-      : number_format($size_limit) . " bytes";
     $this->PAGE->addContent(new XP(array(),
-                                   array("Only ", new XStrong("PDF"), ", ", new XStrong("JPG"), ", ", new XStrong("GIF"), ", and ", new XStrong("PNG"), " files are allowed. The maximum file size is ", new XStrong($size_label), " for each file.")));
+                                   array("Only ", new XStrong("PDF"), ", ", new XStrong("JPG"), ", ", new XStrong("GIF"), ", and ", new XStrong("PNG"), " files are allowed. The maximum file size is ", new XStrong(sprintf("%0.1fMB", $size_limit / 1048576)), " for each file.")));
     $this->PAGE->addContent(new XP(array(),
                    array("Please provide meaningful (unique) names to all the documents, and attach a description whenever possible. Also, order them appropriately. ",
                          new XStrong("Make sure to specify the correct notice category!"))));
@@ -132,12 +129,11 @@ class NoticeBoardPane extends AbstractPane {
     // Races?
     $f->add($this->createRaceFitem());
 
-    $label = new XLabel('notice-file', "Document:", array('class'=>'form_h', 'style'=>'padding-inline:0'));
-    $f->add(new FReqItem($label, $group = new FormGroup()));
-    $group->add(new XFileInput('file', array('id'=>'notice-file', 'required'=>'required')));
-    $group->add(new XP(array('id'=>'notice-size-warning', 'role'=>'alert', 'hidden'=>'hidden',
-                             'style'=>'margin:0.5em 0 0;color:brown;font-size:90%'),
-                       array(new XStrong("File too large."), " Choose a file of ", new XStrong($size_label), " or less.")));
+    $f->add(new FReqItem("Document:", new XFileInput('file', array('id'=>'notice-file', 'aria-label'=>"Document"))));
+    $f->add($warning = new XWarning("File too large. Please choose a smaller file."));
+    $warning->set('id', 'notice-size-warning');
+    $warning->set('role', 'alert');
+    $warning->set('hidden', 'hidden');
     $f->add(new XSubmitP('upload', "Add document"));
   }
 
