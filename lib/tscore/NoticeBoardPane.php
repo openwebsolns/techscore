@@ -118,6 +118,7 @@ class NoticeBoardPane extends AbstractPane {
       $f->add(new XSubmitP('reorder', "Order/Delete"));
     }
 
+    $this->PAGE->head->add(new XScript('text/javascript', '/inc/js/notice-upload.js', null, array('defer'=>'defer')));
     $this->PAGE->addContent($p = new XPort("New notice"));
     $p->add($f = $this->createFileForm());
     $f->add(new XHiddenInput('MAX_FILE_SIZE', $size_limit));
@@ -128,7 +129,11 @@ class NoticeBoardPane extends AbstractPane {
     // Races?
     $f->add($this->createRaceFitem());
 
-    $f->add(new FReqItem("Document:", new XFileInput('file')));
+    $f->add(new FReqItem("Document:", new XFileInput('file', array('id'=>'notice-file', 'aria-label'=>"Document"))));
+    $f->add($warning = new XWarning("File too large. Please choose a smaller file."));
+    $warning->set('id', 'notice-size-warning');
+    $warning->set('role', 'alert');
+    $warning->set('hidden', 'hidden');
     $f->add(new XSubmitP('upload', "Add document"));
   }
 
@@ -146,7 +151,8 @@ class NoticeBoardPane extends AbstractPane {
           throw new SoterException("Invalid document to edit specified.");
       }
       else {
-        $file = DB::$V->reqFile($args, 'file', 1, DB::g(STN::NOTICE_BOARD_SIZE), "No document provided, or document too large.");
+        // reqFile's upper bound is exclusive, but MAX_FILE_SIZE is inclusive.
+        $file = DB::$V->reqFile($args, 'file', 1, DB::g(STN::NOTICE_BOARD_SIZE) + 1, "No document provided, or document too large.");
         $info = new FInfo(FILEINFO_MIME_TYPE);
 
         $doc = new Document();
